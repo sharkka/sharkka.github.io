@@ -99,6 +99,32 @@
     return list.filter(function (item) { return item && item.id !== id; });
   }
 
+  function mergeLists(primary, extra) {
+    var map = {};
+    var order = [];
+    function add(item) {
+      if (!item || typeof item.id !== "string" || !item.id || map[item.id]) return;
+      map[item.id] = item;
+      order.push(item.id);
+    }
+    (primary || []).forEach(add);
+    (extra || []).forEach(add);
+    return order.map(function (id) { return map[id]; });
+  }
+
+  function missingIds(before, after, allowRemove) {
+    var have = {};
+    (after || []).forEach(function (item) {
+      if (item && item.id) have[item.id] = true;
+    });
+    var missing = [];
+    (before || []).forEach(function (item) {
+      if (!item || !item.id || item.id === allowRemove || have[item.id]) return;
+      missing.push(item.id);
+    });
+    return missing;
+  }
+
   function visible(item, columnId) {
     return item && item.column === columnId && typeof item.id === "string" && item.id &&
       typeof item.title === "string" && item.title;
@@ -232,6 +258,8 @@
     validate: validate,
     upsert: upsert,
     remove: remove,
+    mergeLists: mergeLists,
+    missingIds: missingIds,
     load: load,
     renderColumn: renderColumn,
     renderHome: renderHome,
