@@ -10,9 +10,35 @@
     return (n < 10 ? "0" : "") + n;
   }
 
-  function today() {
+  function now() {
     var d = new Date();
-    return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate());
+    return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()) +
+      " " + pad(d.getHours()) + ":" + pad(d.getMinutes()) + ":" + pad(d.getSeconds());
+  }
+
+  function today() {
+    return now().slice(0, 10);
+  }
+
+  function timeFromId(id) {
+    if (!/^\d{8}-\d{6}$/.test(id || "")) return "";
+    return id.slice(9, 11) + ":" + id.slice(11, 13) + ":" + id.slice(13, 15);
+  }
+
+  function normalizeStamp(value, id) {
+    var stamp = String(value || "").trim().replace("T", " ");
+    if (/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/.test(stamp)) stamp += ":00";
+    if (/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(stamp)) return stamp;
+    if (/^\d{4}-\d{2}-\d{2}$/.test(stamp)) {
+      return stamp + " " + (timeFromId(id) || "00:00:00");
+    }
+    return stamp;
+  }
+
+  function toInput(stamp) {
+    var value = normalizeStamp(stamp);
+    if (/^\d{4}-\d{2}-\d{2}$/.test(value)) return value + "T00:00:00";
+    return value.replace(" ", "T");
   }
 
   function columnName(id) {
@@ -58,8 +84,8 @@
     if (!draft || !isColumn(draft.column)) return "请选择专栏";
     if (!draft.title) return "请填写标题";
     if (draft.title.length > 120) return "标题请控制在 120 字以内";
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(draft.date || "")) return "日期格式应为 YYYY-MM-DD";
-    if (!draft.body) return "请填写正文";
+    if (!/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(draft.date || "")) return "时间格式应为 YYYY-MM-DD HH:MM:SS";
+    if (!draft.body || !String(draft.body).trim()) return "请填写正文";
     return "";
   }
 
@@ -102,8 +128,9 @@
     var link = document.createElement("a");
     link.href = (root || "") + "post.html?id=" + encodeURIComponent(item.id);
     var time = document.createElement("time");
-    time.dateTime = item.date || "";
-    time.textContent = item.date || "";
+    var stamp = normalizeStamp(item.date, item.id);
+    time.dateTime = stamp.replace(" ", "T");
+    time.textContent = stamp;
     var title = document.createElement("span");
     title.className = "entry-title";
     title.textContent = item.title;
@@ -171,8 +198,9 @@
       document.body.setAttribute("data-column", found.column || "");
       if (window.Site) window.Site.markCurrent();
       document.getElementById("post-title").textContent = found.title;
-      document.getElementById("post-date").textContent = found.date || "";
-      document.getElementById("post-date").dateTime = found.date || "";
+      var stamp = normalizeStamp(found.date, found.id);
+      document.getElementById("post-date").textContent = stamp;
+      document.getElementById("post-date").dateTime = stamp.replace(" ", "T");
       document.getElementById("post-body").textContent = found.body || "";
       var columnLink = document.getElementById("column-link");
       var name = columnName(found.column);
@@ -194,6 +222,9 @@
   window.ArticleStore = {
     columns: COLUMNS,
     today: today,
+    now: now,
+    normalizeStamp: normalizeStamp,
+    toInput: toInput,
     columnName: columnName,
     isColumn: isColumn,
     sort: sort,

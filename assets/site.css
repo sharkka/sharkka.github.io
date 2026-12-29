@@ -78,7 +78,7 @@ nav a.is-current {
   border-bottom-color: var(--accent);
 }
 
-main { padding: 2.75rem 0 7rem; }
+main { padding: 2.75rem 0 9rem; }
 
 h1, h2, .prose {
   font-family: "Songti SC", "STSong", "Noto Serif SC", "Source Han Serif SC", "PMingLiU", serif;
@@ -114,19 +114,48 @@ h2 a:focus-visible {
   border-bottom-color: var(--accent);
 }
 
-.back {
+.crumb {
   margin: 0 0 1rem;
-  color: var(--muted);
   font-size: 0.92rem;
 }
 
-.back a {
+.crumb a {
   color: var(--muted);
   text-decoration: none;
 }
 
-.back a:hover,
-.back a:focus-visible { color: var(--accent); }
+.crumb a:hover,
+.crumb a:focus-visible { color: var(--accent); }
+
+.dock {
+  position: fixed;
+  left: 1rem;
+  bottom: 1rem;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.45rem;
+}
+
+.home-link {
+  color: var(--accent);
+  font-weight: 700;
+  font-size: 0.95rem;
+  line-height: 1.2;
+  text-decoration: none;
+  background: var(--canvas);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 0.45rem 0.8rem;
+  box-shadow: var(--shadow);
+}
+
+.home-link:hover,
+.home-link:focus-visible {
+  text-decoration: underline;
+  text-underline-offset: 0.18em;
+}
 
 .lead,
 .meta {
@@ -134,6 +163,8 @@ h2 a:focus-visible {
   padding-left: 1.05rem;
   color: var(--muted);
 }
+
+.meta time { white-space: nowrap; }
 
 section {
   display: grid;
@@ -186,6 +217,7 @@ section .entries {
   color: var(--muted);
   font-variant-numeric: tabular-nums;
   justify-self: end;
+  white-space: nowrap;
 }
 
 .entries a .entry-title {
@@ -210,9 +242,6 @@ section .entries {
 }
 
 .theme {
-  position: fixed;
-  left: 1rem;
-  bottom: 1rem;
   display: flex;
   align-items: center;
   gap: 0.15rem;
@@ -221,7 +250,6 @@ section .entries {
   border: 1px solid var(--border);
   border-radius: 8px;
   box-shadow: var(--shadow);
-  z-index: 3;
 }
 
 .theme button {
