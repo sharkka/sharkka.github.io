@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#ffffff">
+<title>未来之旅</title>
+<script src="../assets/theme-init.js"></script>
+<link rel="stylesheet" href="../assets/site.css">
+</head>
+<body data-root="../" data-column="future">
+<header>
+  <div class="wrap">
+    <nav aria-label="专栏">
+      <a data-column="qidian" href="qidian.html">奇点x黎明</a>
+      <a data-column="lingdong" href="lingdong.html">凌洞谈</a>
+      <a data-column="xianwai" href="xianwai.html">法天象地弦外之音</a>
+      <a data-column="future" href="future.html">未来之旅</a>
+    </nav>
+  </div>
+</header>
+<main class="wrap">
+  <p class="back"><a href="../index.html">返回主页</a></p>
+  <h1>未来之旅</h1>
+  <p class="lead">个人的一些遐想</p>
+  <p id="loading">正在读取…</p>
+  <ul id="entries" class="entries" hidden></ul>
+  <p id="empty" class="empty" hidden>这个专栏还没有文章。</p>
+  <noscript><p class="empty">文章列表需要在浏览器里启用 JavaScript。</p></noscript>
+</main>
+<div class="theme" role="group" aria-label="主题">
+  <button type="button" data-set-theme="light">浅色</button>
+  <button type="button" data-set-theme="dark">深色</button>
+</div>
+<script src="../assets/site.js"></script>
+<script src="../data/articles.js"></script>
+<script src="../assets/articles.js"></script>
+<script>
+ArticleStore.renderColumn(
+  document.body.getAttribute("data-root"),
+  document.body.getAttribute("data-column"),
+  document.getElementById("entries"),
+  document.getElementById("empty"),
+  document.getElementById("loading")
+);
+</script>
+</body>
+</html>

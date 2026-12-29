@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#ffffff">
+<title>文章</title>
+<script src="assets/theme-init.js"></script>
+<link rel="stylesheet" href="assets/site.css">
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <nav aria-label="专栏">
+      <a data-column="qidian" href="column/qidian.html">奇点x黎明</a>
+      <a data-column="lingdong" href="column/lingdong.html">凌洞谈</a>
+      <a data-column="xianwai" href="column/xianwai.html">法天象地弦外之音</a>
+      <a data-column="future" href="column/future.html">未来之旅</a>
+    </nav>
+  </div>
+</header>
+<main class="wrap">
+  <p class="back"><a href="index.html">返回主页</a><span id="column-sep" hidden> · <a id="column-link"></a></span></p>
+  <p id="loading">正在读取…</p>
+  <article id="article" hidden>
+    <h1 id="post-title"></h1>
+    <p class="meta"><time id="post-date"></time></p>
+    <p id="post-body" class="prose"></p>
+  </article>
+  <p id="missing" class="empty" hidden>没有找到这篇文章。</p>
+</main>
+<div class="theme" role="group" aria-label="主题">
+  <button type="button" data-set-theme="light">浅色</button>
+  <button type="button" data-set-theme="dark">深色</button>
+</div>
+<script src="assets/site.js"></script>
+<script src="data/articles.js"></script>
+<script src="assets/articles.js"></script>
+<script>ArticleStore.renderPost("");</script>
+</body>
+</html>
