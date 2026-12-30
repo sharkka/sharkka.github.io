@@ -1,9 +1,9 @@
 (function () {
   var COLUMNS = [
-    { id: "qidian", name: "奇点x黎明" },
-    { id: "lingdong", name: "凌洞谈" },
-    { id: "xianwai", name: "法天象地弦外之音" },
-    { id: "future", name: "未来之旅" }
+    { id: "qidian", name: "奇点x黎明", intro: "当程序员遇见AI" },
+    { id: "lingdong", name: "凌洞谈", intro: "针对当前的社会问题的个人看法" },
+    { id: "xianwai", name: "法天象地弦外之音", intro: "比较简短的文字，探讨问题的本质" },
+    { id: "future", name: "未来之旅", intro: "个人的一些遐想" }
   ];
 
   function pad(n) {
@@ -651,6 +651,37 @@
     });
   }
 
+  function escapeIntro(text) {
+    return String(text).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  }
+
+  function unescapeIntro(text) {
+    return String(text).replace(/&gt;/g, ">").replace(/&lt;/g, "<").replace(/&amp;/g, "&");
+  }
+
+  function introPattern(columnId) {
+    if (columnId) {
+      return new RegExp('(<section id="' + columnId + '">[\\s\\S]*?<span class="column-intro">)([\\s\\S]*?)(</span>)');
+    }
+    return /(<span class="column-intro">)([\s\S]*?)(<\/span>)/;
+  }
+
+  function readIntro(html, columnId) {
+    var match = introPattern(columnId).exec(String(html || ""));
+    if (!match) return null;
+    return unescapeIntro(match[2]);
+  }
+
+  function writeIntro(html, columnId, intro) {
+    var source = String(html || "");
+    var pattern = introPattern(columnId);
+    if (!pattern.test(source)) return null;
+    var escaped = escapeIntro(String(intro == null ? "" : intro).trim());
+    return source.replace(pattern, function (_all, open, _inner, close) {
+      return open + escaped + close;
+    });
+  }
+
   window.ArticleStore = {
     columns: COLUMNS,
     today: today,
@@ -658,6 +689,8 @@
     normalizeStamp: normalizeStamp,
     toInput: toInput,
     columnName: columnName,
+    readIntro: readIntro,
+    writeIntro: writeIntro,
     isColumn: isColumn,
     sort: sort,
     createId: createId,
