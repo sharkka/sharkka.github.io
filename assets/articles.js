@@ -85,7 +85,7 @@
     if (!draft.title) return "请填写标题";
     if (draft.title.length > 120) return "标题请控制在 120 字以内";
     if (!/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(draft.date || "")) return "时间格式应为 YYYY-MM-DD HH:MM:SS";
-    if (!draft.body || !String(draft.body).trim()) return "请填写正文";
+    if (!plainText(draft.body).trim()) return "请填写正文";
     return "";
   }
 
@@ -197,6 +197,410 @@
     });
   }
 
+  function fontColor(value) {
+    return /^#[0-9a-fA-F]{6}$/.test(value || "") ? value : "";
+  }
+
+  function fontSize(value) {
+    var sizes = ["14px", "16px", "18px", "20px", "24px", "28px"];
+    var size = String(value || "");
+    for (var i = 0; i < sizes.length; i++) {
+      if (sizes[i] === size) return size;
+    }
+    return "";
+  }
+
+  function applyFont(el, item) {
+    if (!el) return;
+    el.style.color = fontColor(item && item.color);
+    el.style.fontSize = fontSize(item && item.fontSize);
+  }
+
+  function escapeText(value) {
+    return String(value).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  }
+
+  function isRich(body) {
+    return typeof body === "string" &&
+      body.indexOf('<div data-rich="1">') === 0 &&
+      body.slice(-6) === "</div>";
+  }
+
+  function appendPlain(el, text) {
+    var parts = String(text).split("\n");
+    for (var i = 0; i < parts.length; i++) {
+      if (i > 0) el.appendChild(document.createElement("br"));
+      if (parts[i]) el.appendChild(document.createTextNode(parts[i]));
+    }
+  }
+
+  function appendSafe(parent, source) {
+    for (var i = 0; i < source.childNodes.length; i++) {
+      var node = source.childNodes[i];
+      if (node.nodeType === 3) {
+        parent.appendChild(document.createTextNode(node.nodeValue));
+        continue;
+      }
+      if (node.nodeType !== 1) continue;
+      if (node.nodeName === "BR") {
+        parent.appendChild(document.createElement("br"));
+        continue;
+      }
+      if (node.nodeName === "SPAN") {
+        var color = fontColor(node.getAttribute("data-color"));
+        var size = fontSize(node.getAttribute("data-size"));
+        if (!color && !size) {
+          if (!appendSafe(parent, node)) return false;
+          continue;
+        }
+        var span = document.createElement("span");
+        if (color) {
+          span.setAttribute("data-color", color);
+          span.style.color = color;
+        }
+        if (size) {
+          span.setAttribute("data-size", size);
+          span.style.fontSize = size;
+        }
+        if (!appendSafe(span, node)) return false;
+        parent.appendChild(span);
+        continue;
+      }
+      return false;
+    }
+    return true;
+  }
+
+  function fillBody(el, stored) {
+    if (!el) return;
+    el.replaceChildren();
+    el.style.color = "";
+    el.style.fontSize = "";
+    if (!stored) return;
+    if (!isRich(stored)) {
+      appendPlain(el, stored);
+      return;
+    }
+    var doc = new DOMParser().parseFromString(stored, "text/html");
+    var root = doc.body.firstElementChild;
+    var box = document.createElement("div");
+    var safe = root && root.nodeName === "DIV" && root.getAttribute("data-rich") === "1" &&
+      doc.body.children.length === 1 && appendSafe(box, root);
+    if (!safe) {
+      appendPlain(el, stored);
+      return;
+    }
+    while (box.firstChild) el.appendChild(box.firstChild);
+  }
+
+  function tokenize(el) {
+    var tokens = [];
+    function pushText(value) {
+      if (!value) return;
+      var last = tokens[tokens.length - 1];
+      if (last && last.type === "text") last.value += value;
+      else tokens.push({ type: "text", value: value });
+    }
+    function pushBr() {
+      tokens.push({ type: "br" });
+    }
+    function walkChildren(node) {
+      for (var i = 0; i < node.childNodes.length; i++) walk(node.childNodes[i]);
+    }
+    function walk(node) {
+      if (node.nodeType === 3) {
+        pushText(node.nodeValue);
+        return;
+      }
+      if (node.nodeType !== 1) return;
+      if (node.nodeName === "BR") {
+        if (node.getAttribute("data-caret") === "1") return;
+        pushBr();
+        return;
+      }
+      if (node.nodeName === "SPAN") {
+        var color = fontColor(node.getAttribute("data-color"));
+        var size = fontSize(node.getAttribute("data-size"));
+        if (color || size) {
+          tokens.push({ type: "start", color: color, size: size });
+          walkChildren(node);
+          tokens.push({ type: "end" });
+          return;
+        }
+        walkChildren(node);
+        return;
+      }
+      if (node.nodeName === "DIV" || node.nodeName === "P") {
+        if (tokens.length) pushBr();
+        var before = tokens.length;
+        walkChildren(node);
+        if (tokens.length === before) {
+          pushBr();
+          return;
+        }
+        if (tokens.length === before + 1 && tokens[tokens.length - 1].type === "br") {
+          tokens.pop();
+          if (!tokens.length || tokens[tokens.length - 1].type !== "br") pushBr();
+        }
+        return;
+      }
+      walkChildren(node);
+    }
+    walkChildren(el);
+    return tokens;
+  }
+
+  function trimTokens(tokens) {
+    var i = tokens.length - 1;
+    while (i >= 0) {
+      var token = tokens[i];
+      if (token.type === "br") {
+        tokens.splice(i, 1);
+        i -= 1;
+        continue;
+      }
+      if (token.type === "text") {
+        var cut = token.value.replace(/\s+$/, "");
+        if (!cut) {
+          tokens.splice(i, 1);
+          i -= 1;
+          continue;
+        }
+        token.value = cut;
+        break;
+      }
+      if (token.type === "end" || token.type === "start") {
+        i -= 1;
+        continue;
+      }
+      break;
+    }
+    var changed = true;
+    while (changed) {
+      changed = false;
+      for (i = 0; i < tokens.length - 1; i++) {
+        if (tokens[i].type === "start" && tokens[i + 1].type === "end") {
+          tokens.splice(i, 2);
+          changed = true;
+          break;
+        }
+      }
+    }
+  }
+
+  function emit(tokens) {
+    var rich = false;
+    var i;
+    for (i = 0; i < tokens.length; i++) {
+      if (tokens[i].type === "start") rich = true;
+    }
+    if (!rich) {
+      var plain = "";
+      for (i = 0; i < tokens.length; i++) {
+        if (tokens[i].type === "text") plain += tokens[i].value;
+        else if (tokens[i].type === "br") plain += "\n";
+      }
+      return plain;
+    }
+    var html = "";
+    for (i = 0; i < tokens.length; i++) {
+      var token = tokens[i];
+      if (token.type === "text") {
+        var parts = token.value.split("\n");
+        for (var p = 0; p < parts.length; p++) {
+          if (p > 0) html += "<br>";
+          html += escapeText(parts[p]);
+        }
+      } else if (token.type === "br") {
+        html += "<br>";
+      } else if (token.type === "start") {
+        html += "<span";
+        if (token.color) html += ' data-color="' + token.color + '"';
+        if (token.size) html += ' data-size="' + token.size + '"';
+        html += ">";
+      } else if (token.type === "end") {
+        html += "</span>";
+      }
+    }
+    return '<div data-rich="1">' + html + "</div>";
+  }
+
+  function readBody(el, trimEnd) {
+    if (!el) return "";
+    var tokens = tokenize(el);
+    if (trimEnd) trimTokens(tokens);
+    return emit(tokens);
+  }
+
+  function plainText(stored) {
+    if (stored == null) return "";
+    stored = String(stored);
+    if (!isRich(stored)) return stored;
+    var holder = document.createElement("div");
+    fillBody(holder, stored);
+    if (!isRich(readBody(holder, false)) && holder.textContent === stored) return stored;
+    var text = "";
+    function walk(node, block) {
+      if (node.nodeType === 3) {
+        text += node.nodeValue;
+        return;
+      }
+      if (node.nodeType !== 1) return;
+      if (node.nodeName === "BR") {
+        text += "\n";
+        return;
+      }
+      if (block && (node.nodeName === "DIV" || node.nodeName === "P") && text && text.charAt(text.length - 1) !== "\n") {
+        text += "\n";
+      }
+      for (var i = 0; i < node.childNodes.length; i++) walk(node.childNodes[i], false);
+    }
+    for (var n = 0; n < holder.childNodes.length; n++) walk(holder.childNodes[n], true);
+    return text;
+  }
+
+  function wrapAll(plain, color, size) {
+    var safeColor = fontColor(color);
+    var safeSize = fontSize(size);
+    plain = String(plain || "");
+    if ((!safeColor && !safeSize) || !plain) return plain;
+    var parts = plain.split("\n");
+    var inner = "";
+    for (var i = 0; i < parts.length; i++) {
+      if (i > 0) inner += "<br>";
+      inner += escapeText(parts[i]);
+    }
+    var attrs = "";
+    if (safeColor) attrs += ' data-color="' + safeColor + '"';
+    if (safeSize) attrs += ' data-size="' + safeSize + '"';
+    return '<div data-rich="1"><span' + attrs + ">" + inner + "</span></div>";
+  }
+
+  function isMarkSpan(node) {
+    return !!(node && node.nodeType === 1 && node.nodeName === "SPAN" &&
+      (fontColor(node.getAttribute("data-color")) || fontSize(node.getAttribute("data-size"))));
+  }
+
+  function unwrap(span) {
+    var parent = span.parentNode;
+    if (!parent) return;
+    while (span.firstChild) parent.insertBefore(span.firstChild, span);
+    parent.removeChild(span);
+  }
+
+  function splitSpanAround(textNode) {
+    var span = textNode.parentNode;
+    var parent = span.parentNode;
+    if (!parent) return;
+    if (span.firstChild !== textNode) {
+      var before = span.cloneNode(false);
+      while (span.firstChild && span.firstChild !== textNode) before.appendChild(span.firstChild);
+      parent.insertBefore(before, span);
+    }
+    if (textNode.nextSibling) {
+      var after = span.cloneNode(false);
+      while (textNode.nextSibling) after.appendChild(textNode.nextSibling);
+      if (span.nextSibling) parent.insertBefore(after, span.nextSibling);
+      else parent.appendChild(after);
+    }
+  }
+
+  function isolateText(node, start, end) {
+    var target = node;
+    if (start > 0) target = node.splitText(start);
+    var length = end - start;
+    if (target.length > length) target.splitText(length);
+    return target;
+  }
+
+  function applyPatch(textNode, patch) {
+    var hasColor = Object.prototype.hasOwnProperty.call(patch, "color");
+    var hasSize = Object.prototype.hasOwnProperty.call(patch, "size");
+    var nextColor = hasColor ? patch.color : null;
+    var nextSize = hasSize ? patch.size : null;
+    if (hasColor && nextColor) {
+      nextColor = fontColor(nextColor);
+      if (!nextColor) hasColor = false;
+    }
+    if (hasSize && nextSize) {
+      nextSize = fontSize(nextSize);
+      if (!nextSize) hasSize = false;
+    }
+    if (!hasColor && !hasSize) return;
+    var span = textNode.parentNode;
+    if (isMarkSpan(span) && span.childNodes.length !== 1) {
+      splitSpanAround(textNode);
+      span = textNode.parentNode;
+    }
+    if (!isMarkSpan(span)) {
+      if (!(hasColor && nextColor) && !(hasSize && nextSize)) return;
+      span = document.createElement("span");
+      textNode.parentNode.insertBefore(span, textNode);
+      span.appendChild(textNode);
+    }
+    if (hasColor) {
+      if (nextColor) {
+        span.setAttribute("data-color", nextColor);
+        span.style.color = nextColor;
+      } else {
+        span.removeAttribute("data-color");
+        span.style.color = "";
+      }
+    }
+    if (hasSize) {
+      if (nextSize) {
+        span.setAttribute("data-size", nextSize);
+        span.style.fontSize = nextSize;
+      } else {
+        span.removeAttribute("data-size");
+        span.style.fontSize = "";
+      }
+    }
+    if (!fontColor(span.getAttribute("data-color")) && !fontSize(span.getAttribute("data-size"))) unwrap(span);
+  }
+
+  function markRange(root, range, patch) {
+    if (!root || !range || range.collapsed || !patch) return false;
+    var ancestor = range.commonAncestorContainer;
+    if (ancestor !== root && !root.contains(ancestor)) return false;
+    var slices = [];
+    var walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null);
+    var node;
+    while ((node = walker.nextNode())) {
+      if (!node.nodeValue) continue;
+      var hit = false;
+      try { hit = range.intersectsNode(node); } catch (err) { hit = false; }
+      if (!hit) continue;
+      var start = range.startContainer === node ? range.startOffset : 0;
+      var end = range.endContainer === node ? range.endOffset : node.nodeValue.length;
+      if (start < 0) start = 0;
+      if (end > node.nodeValue.length) end = node.nodeValue.length;
+      if (start >= end) continue;
+      slices.push({ node: node, start: start, end: end });
+    }
+    if (!slices.length) return false;
+    var pieces = [];
+    for (var i = slices.length - 1; i >= 0; i--) {
+      if (!slices[i].node.parentNode) continue;
+      var piece = isolateText(slices[i].node, slices[i].start, slices[i].end);
+      applyPatch(piece, patch);
+      pieces.push(piece);
+    }
+    var first = pieces[pieces.length - 1];
+    var last = pieces[0];
+    if (first && last && first.parentNode && last.parentNode && window.getSelection) {
+      var sel = window.getSelection();
+      if (sel) {
+        var kept = document.createRange();
+        kept.setStart(first, 0);
+        kept.setEnd(last, last.nodeValue.length);
+        sel.removeAllRanges();
+        sel.addRange(kept);
+      }
+    }
+    return true;
+  }
+
   function renderPost(root) {
     var loadingEl = document.getElementById("loading");
     var articleEl = document.getElementById("article");
@@ -227,7 +631,9 @@
       var stamp = normalizeStamp(found.date, found.id);
       document.getElementById("post-date").textContent = stamp;
       document.getElementById("post-date").dateTime = stamp.replace(" ", "T");
-      document.getElementById("post-body").textContent = found.body || "";
+      var bodyNode = document.getElementById("post-body");
+      fillBody(bodyNode, found.body || "");
+      if (!isRich(found.body)) applyFont(bodyNode, found);
       var columnLink = document.getElementById("column-link");
       var name = columnName(found.column);
       if (name) {
@@ -261,6 +667,15 @@
     mergeLists: mergeLists,
     missingIds: missingIds,
     load: load,
+    fontColor: fontColor,
+    fontSize: fontSize,
+    applyFont: applyFont,
+    isRich: isRich,
+    fillBody: fillBody,
+    readBody: readBody,
+    plainText: plainText,
+    wrapAll: wrapAll,
+    markRange: markRange,
     renderColumn: renderColumn,
     renderHome: renderHome,
     renderPost: renderPost

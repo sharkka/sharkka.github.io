@@ -114,6 +114,26 @@ h2 a:focus-visible {
   border-bottom-color: var(--accent);
 }
 
+h1.column-head,
+h2.column-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.35rem 0.8rem;
+  margin-bottom: 0;
+  padding-bottom: 0.4rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.column-intro {
+  font-family: "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", "Microsoft YaHei", sans-serif;
+  font-size: 0.5em;
+  font-weight: 400;
+  line-height: 1.5;
+  letter-spacing: 0;
+  color: var(--muted);
+}
+
 .crumb {
   margin: 0 0 1rem;
   font-size: 0.92rem;
@@ -170,11 +190,8 @@ section {
   display: grid;
   grid-template-columns: 2.75rem 1fr;
   gap: 0.25rem 0.75rem;
-  padding: 1.35rem 0 1.5rem;
-  border-top: 1px solid var(--border);
+  padding: 1.15rem 0 0.35rem;
 }
-
-section:last-of-type { border-bottom: 1px solid var(--border); }
 
 .mark {
   margin: 0.35rem 0 0;
@@ -189,16 +206,10 @@ section div > p {
   color: var(--muted);
 }
 
-section .entries {
-  margin-top: 0.85rem;
-  border-top: 0;
-}
-
 .entries {
   list-style: none;
-  margin: 0;
+  margin: 0.35rem 0 0;
   padding: 0;
-  border-top: 1px solid var(--border);
 }
 
 .entries a {
@@ -206,8 +217,7 @@ section .entries {
   grid-template-columns: minmax(0, 1fr) auto;
   gap: 0.75rem;
   align-items: baseline;
-  padding: 0.9rem 0;
-  border-bottom: 1px solid var(--border);
+  padding: 0.22rem 0;
   color: inherit;
   text-decoration: none;
   cursor: pointer;
